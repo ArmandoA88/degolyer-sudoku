@@ -4,6 +4,7 @@ import { LEVELS } from '../../../lib/sudoku';
 import { newGame, editGame, publicGame, earnedCoins, type StoredGame } from '../../../lib/server-game';
 import {normalizeStudentName,studentNameKey,registeredStudentCode,isRegisteredStudentCode,registrationAvatar} from '../../../lib/registration';
 import {AVATAR_COLORS,AVATAR_FACES,AVATAR_ITEMS,avatarUpgradeCost,readBlockAvatar,earnedAwards} from '../../../lib/avatar';
+import {dotsAction,DotsApiError} from '../../../lib/server-dots';
 import type { AppState, Classroom, Student, Game, ScoreRecord, Redemption, Activity, Prize } from '../../../lib/types';
 
 export const dynamic='force-dynamic';
@@ -63,7 +64,7 @@ async function state(request:Request,user:ChatGPTUser|null):Promise<AppState>{
 }
 
 export async function GET(request:Request){try{return json(await state(request,await getChatGPTUser()));}catch(e){return failure(e);}}
-function failure(error:unknown){if(error instanceof ApiError)return json({error:error.message,...(error.code?{code:error.code}:{})},error.status);console.error('Classroom operation failed',error instanceof Error?error.message:'unknown');return json({error:'The classroom could not save this change. Please try again.'},500);}
+function failure(error:unknown){if(error instanceof DotsApiError)return json({error:error.message},error.status);if(error instanceof ApiError)return json({error:error.message,...(error.code?{code:error.code}:{})},error.status);console.error('Classroom operation failed',error instanceof Error?error.message:'unknown');return json({error:'The classroom could not save this change. Please try again.'},500);}
 
 export async function POST(request:Request){
  try {
@@ -76,6 +77,11 @@ export async function POST(request:Request){
   const action=String(input.action);const user=await getChatGPTUser();let c=await classroomRow();let s=await currentStudent(request);let cookie:string|undefined;let scan:number[]|undefined;
   const teacher=()=>{if(!c||!user||c.owner!==user.userId)throw new ApiError('Teacher sign-in is required.',403);return c;};
   const learner=()=>{if(!c||!s||s.classroom_id!==c.id)throw new ApiError('Sign in with your name and PIN.',401);return s;};
+
+  if(action==='dots'){
+    const target=learner();
+    return json({dots:await dotsAction(db(),c!.id,{id:target.id,name:target.name},input)});
+  }
 
   if(request.headers.get('x-sudoku-public-ingress')==='1'&&['login','register'].includes(action)){
     const stamp=now(),key='public-auth:'+await hash(request.headers.get('cf-connecting-ip')??'public-network');

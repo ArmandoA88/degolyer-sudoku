@@ -4,6 +4,9 @@ Copy the single DeGolyer-Sudoku-Server.exe into a writable folder and double-cli
 
 Online mode needs internet. For school-network play without internet, run DeGolyer-Sudoku-Server.exe --offline. Neither mode requires Node.js, npm, or a Cloudflare account. Third-party license notices are embedded in the EXE and available at /licenses.txt while it is running.
 
+UPDATED GAMES (VERSION 1.9)
+Start-Updated-Games.cmd opens DeGolyer-Sudoku-Server-Update.exe on port 8788 with the same SudokuData folder. This tested 1.8-to-1.9 transition lets the old game stay online while students move to the updated link. Use http://127.0.0.1:8788/teacher for the updated dashboard, and copy its new student HTTPS link. Students use their existing name and PIN; accounts, Sudoku progress, rewards, and avatars are shared. The old student link continues serving the old game version.
+
 FIRST RUN
 1. Double-click DeGolyer-Sudoku-Server.exe and leave the server running.
 2. The teacher dashboard opens directly on this computer at http://127.0.0.1:8787/teacher. No teacher password, setup code, or sign-in is required.
@@ -21,12 +24,17 @@ The server creates SudokuData beside the EXE. Student profiles, puzzles, notes, 
 
 Students can edit their block avatar and earn upgrades while solving puzzles. Keep using the existing account to retain the avatar, upgrades, and awards along with scores and coins.
 
-ACCESSORY AND COIN UPDATE
+DOTS AND BOXES
+Students sign in with their existing name and PIN, then choose Dots & Boxes. Connect neighboring dots to finish squares. Each completed square scores one point and gives the player another turn; the most squares wins.
+
+Choose 3, 4, 5, 6, or 8 dots per side. Play the computer on Easy, Medium, or Hard, or create a classroom table and have another signed-in student join it. Both students must open the same server link. Matches, unfinished boards, and the last 20 results are saved with student accounts. Returning to Sudoku restores its saved puzzle. Dots results do not change Sudoku coin rewards.
+
+ACCESSORIES AND COINS
 The updated game has 15 avatar accessories priced from 100 to 2,500 coins. Students can browse all accessories, their collection, or unowned items they can afford. Accessories they already own remain theirs and can be equipped without paying again. Teacher-set classroom prize prices are unchanged.
 
 Each completed Mini puzzle gives exactly 1 coin, including a mistake-free finish. Bigger puzzles give more: Explorer 35 coins, Challenger 55, Expert 80, and Master 110, with 10 extra coins for a mistake-free finish on those levels. The difficulty buttons show the reward amounts.
 
-For later updates, a separate DeGolyer-Sudoku-Server-Update.exe can be prepared beside the current EXE while students play. A running EXE keeps its embedded game version. To activate an update after class, stop the previous server and run the update EXE from this same folder so the existing SudokuData classroom and student records are retained. Run only one server against the classroom at a time.
+For later updates, a separate DeGolyer-Sudoku-Server-Update.exe can be prepared beside the current EXE while students play. A running EXE keeps its embedded game version. Normally activate updates between sessions, using the same SudokuData folder. Version 1.9 also supports the tested transition described above. Use one current server for later sessions.
 
 Keep the server computer on and the EXE running while students play. The save indicator confirms successful saves. A failed save shows retry or reload controls.
 

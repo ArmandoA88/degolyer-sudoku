@@ -171,6 +171,9 @@ run(nodeExecutable,['--experimental-sea-config',configFile]);
 await copyFile(nodeExecutable,packagedExecutable);
 run(nodeExecutable,[postjectCli,packagedExecutable,'NODE_SEA_BLOB',config.output,'--sentinel-fuse','NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2']);
 await copyFile(packagedExecutable,finalExecutable);
+if(executableName==='DeGolyer-Sudoku-Server-Update.exe'){
+  await copyFile(path.join(sourceDir,'Start-Updated-Games.cmd'),path.join(workspaceDir,'Start-Updated-Games.cmd'));
+}
 if(executableName==='DeGolyer-Sudoku-Server.exe'){
   await copyFile(path.join(sourceDir,'Start-Sudoku-Online.cmd'),path.join(workspaceDir,'Start-Sudoku-Online.cmd'));
   const cloudflaredLicense=path.join(sourceDir,'CLOUDFLARED-LICENSE.txt');

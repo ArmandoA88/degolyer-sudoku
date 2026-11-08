@@ -2,6 +2,8 @@
 
 A classroom Sudoku game with five levels (4×4, 6×6, and three 9×9 levels), unique puzzles, student profiles, saved games, power-ups, personal records, earned coins, awards, customizable block avatars, and teacher-managed prizes.
 
+Students can also choose **Dots & Boxes** after signing in: connect neighboring dots to close squares, earn a point for each square, and take another turn whenever they score. Create a classroom table for another student to join, or play the computer on Easy, Medium, or Hard. Boards have 3, 4, 5, 6, or 8 dots per side. Matches and the last 20 results save with the existing student account, including unfinished matches across devices and server restarts. Dots results are separate from Sudoku scores and coin rewards.
+
 Play the [hosted online game](https://degolyer-sudoku-studio.armandoa.chatgpt.site), or use the [standalone Windows server](https://github.com/ArmandoA88/degolyer-sudoku/releases/latest) on your classroom network or through its built-in Cloudflare Tunnel.
 
 ## Standalone Windows server
@@ -16,7 +18,7 @@ Quick Tunnel links are temporary and change when the tunnel restarts. A differen
 
 The local server saves profiles, puzzles, scores, coins, prizes, awards, block avatars, accessories, and upgrades in `SudokuData/classroom.sqlite` beside the EXE in both modes. These return when the server restarts and the student signs in with the same name and PIN. Stop it before backing up or moving the complete data folder. The separately hosted Site uses its own database.
 
-To prepare a later update while the classroom is playing, build a separate `DeGolyer-Sudoku-Server-Update.exe` using `--output-name` as described in the build instructions. The running EXE keeps its embedded version. Activate the update after the session by stopping the previous server and running the new EXE from the same folder, where it opens the existing `SudokuData` classroom. Run only one server against that classroom at a time.
+To prepare a later update while the classroom is playing, build a separate `DeGolyer-Sudoku-Server-Update.exe` using `--output-name` as described in the build instructions. The running EXE keeps its embedded version. Normally activate updates between sessions, using the existing `SudokuData` folder. The 1.8-to-1.9 update also supports a tested transition with the old server left online: `Start-Updated-Games.cmd` starts the update on port 8788 using that same database. Use the new student link for Dots and Boxes and `http://127.0.0.1:8788/teacher` for its dashboard. Both versions share saved student progress. Only this additive transition has been checked for simultaneous operation; use one current server for later sessions.
 
 See [server instructions](SERVER-INSTRUCTIONS.txt), [build instructions](standalone/BUILD.md), and [runtime architecture](standalone/README-runtime.md).
 

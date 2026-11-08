@@ -73,7 +73,17 @@ try{
     }
   }
   const after=inspect(fixtureDatabase);
-  assert.deepEqual(after.fingerprints,before.fingerprints,'Every stored row, including PIN hashes, games, scores, awards, prizes, and sessions, must survive startup unchanged.');
+  // Additive upgrades may create empty game tables and record a new migration.
+  // Every pre-existing classroom table and every pre-existing migration row stays intact.
+  for(const [name,fingerprint] of Object.entries(before.fingerprints)){
+    if(name==='_standalone_migrations'){
+      for(const row of before.rows[name])assert.deepEqual(after.rows[name].find(item=>item.name===row.name),row,'Existing migration records must remain unchanged.');
+    }else assert.equal(after.fingerprints[name],fingerprint,`Stored ${name} rows must survive startup unchanged.`);
+  }
+  for(const name of Object.keys(after.rows).filter(name=>!(name in before.rows))) {
+    assert.match(name,/^dots_/,`Only the Dots and Boxes tables may be added by this upgrade: ${name}`);
+    assert.equal(after.rows[name].length,0,'New game tables must start empty without changing existing student data.');
+  }
   const counts={students:before.rows.students.length,games:before.rows.games.length,records:before.rows.records.length,prizes:before.rows.redemptions.length};
   writeFileSync(path.join(fixture,'verification.json'),JSON.stringify({passed:true,counts,tablesChecked:Object.keys(before.fingerprints),readOnlySource:true,offlineCopyOnly:true},null,2));
   console.log('PASS existing classroom upgrade: '+JSON.stringify(counts)+'. All stored rows unchanged; accounts, balances, purchases and saved puzzles restored.');
