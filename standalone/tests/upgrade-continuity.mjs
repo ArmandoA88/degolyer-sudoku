@@ -85,7 +85,7 @@ try{
         assert.ok(updated,'Every existing account must survive.');
         const {pin_display,...originalFields}=updated;
         assert.equal(pin_display,null,'Existing PINs must remain unset until a verified login or teacher reset.');
-        assert.deepEqual(originalFields,row,'Adding PIN visibility must preserve every existing student value.');
+        assert.ok(JSON.stringify(originalFields)===JSON.stringify(row),'Adding PIN visibility must preserve every existing student value.');
       }
     }else assert.equal(after.fingerprints[name],fingerprint,`Stored ${name} rows must survive startup unchanged.`);
   }
