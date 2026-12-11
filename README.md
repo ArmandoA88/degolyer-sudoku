@@ -1,8 +1,12 @@
-# DeGolyer ES Sudoku Studio
+# DeGolyer ES Game Studio
 
 A classroom Sudoku game with five levels (4×4, 6×6, and three 9×9 levels), unique puzzles, student profiles, saved games, power-ups, personal records, earned coins, awards, customizable block avatars, and teacher-managed prizes.
 
-Students can also choose **Dots & Boxes** after signing in: connect neighboring dots to close squares, earn a point for each square, and take another turn whenever they score. Create a classroom table for another student to join, or play the computer on Easy, Medium, or Hard. Boards have 3, 4, 5, 6, or 8 dots per side. Matches and the last 20 results save with the existing student account, including unfinished matches across devices and server restarts. Dots results are separate from Sudoku scores and coin rewards.
+The student **Games** dashboard shows a mosaic of three playable games: **Sudoku**, **Dots & Boxes**, and **Connect Four**. Each tile explains the game, opponents, and rewards. Leaving a running Sudoku puzzle pauses it before opening another game.
+
+In **Dots & Boxes**, connect neighboring dots to close squares and take another turn whenever you score. Boards have 3, 4, 5, 6, or 8 dots per side. In **Connect Four**, drop discs into a seven-column, six-row board and connect four horizontally, vertically, or diagonally. Both games support classroom tables and computer opponents on Easy, Medium, or Hard. Unfinished matches and the last 20 results save with the student account across devices and server restarts.
+
+Every human player earns avatar coins for a naturally finished Dots & Boxes or Connect Four round: **35 for a win, 25 for a draw, or 15 for finishing second**. Both classmates receive their own rewards, and computer practice also earns coins. Cancelled tables and forfeits earn none. The server credits each result once, in the same transaction as the final move. The shared wallet buys avatar accessories, buddy upgrades, and classroom prizes; Sudoku keeps its existing rewards and records.
 
 Play the [hosted online game](https://degolyer-sudoku-studio.armandoa.chatgpt.site), or use the [standalone Windows server](https://github.com/ArmandoA88/degolyer-sudoku/releases/latest) on your classroom network or through its built-in Cloudflare Tunnel.
 
@@ -18,7 +22,7 @@ Quick Tunnel links are temporary and change when the tunnel restarts. A differen
 
 The local server saves profiles, puzzles, scores, coins, prizes, awards, block avatars, accessories, and upgrades in `SudokuData/classroom.sqlite` beside the EXE in both modes. These return when the server restarts and the student signs in with the same name and PIN. Stop it before backing up or moving the complete data folder. The separately hosted Site uses its own database.
 
-To prepare a later update while the classroom is playing, build a separate `DeGolyer-Sudoku-Server-Update.exe` using `--output-name` as described in the build instructions. The running EXE keeps its embedded version. Normally activate updates between sessions, using the existing `SudokuData` folder. The 1.8-to-1.9 update also supports a tested transition with the old server left online: `Start-Updated-Games.cmd` starts the update on port 8788 using that same database. Use the new student link for Dots and Boxes and `http://127.0.0.1:8788/teacher` for its dashboard. Both versions share saved student progress. Only this additive transition has been checked for simultaneous operation; use one current server for later sessions.
+Version **2.0** includes the game mosaic, Connect Four, shared game rewards, and the expanded avatar shop. `Start-Updated-Games.cmd` starts `DeGolyer-Sudoku-Server-Update.exe` on port 8788 with the existing `SudokuData` folder; its teacher dashboard is `http://127.0.0.1:8788/teacher`. Activate the update between classroom sessions and share its new student link. A running older EXE keeps its embedded game version. Use one current server per classroom session.
 
 See [server instructions](SERVER-INSTRUCTIONS.txt), [build instructions](standalone/BUILD.md), and [runtime architecture](standalone/README-runtime.md).
 
@@ -50,7 +54,7 @@ Completed Mini puzzles earn exactly **1 coin**, including mistake-free finishes.
 
 Each student also has a block buddy they can edit with colors and faces, dress with earned accessories, and upgrade using game coins. Puzzle milestones earn permanent awards. The block buddy's appearance, owned accessories, upgrade level, and awards stay saved to the student's account alongside classroom prizes and scores.
 
-The accessory shop now has 15 items priced from 100 to 2,500 coins, including hats, headphones, space gear, and special effects. Students can filter all items, owned items, or unowned items they can afford. Previously owned accessories remain owned and can be equipped without paying again. Teacher-managed classroom prize prices are unchanged.
+The accessory shop has **150 items**, ten times the previous collection, across Classic, Ocean, Woodland, Sunset, Frost, Galaxy, Candy, Lava, Golden, and Neon collections. Every collection has 15 accessory families with matching colors and a themed crest. Prices range from 100 to 3,400 coins. Students can search and filter their collection, including owned and affordable items. Original IDs, prices, and previously purchased accessories remain valid and can be equipped without paying again. Buddy level upgrades and teacher-managed classroom prizes continue using the same wallet.
 
 ## Development
 

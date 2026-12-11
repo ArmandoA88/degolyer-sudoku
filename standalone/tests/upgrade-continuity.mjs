@@ -81,7 +81,7 @@ try{
     }else assert.equal(after.fingerprints[name],fingerprint,`Stored ${name} rows must survive startup unchanged.`);
   }
   for(const name of Object.keys(after.rows).filter(name=>!(name in before.rows))) {
-    assert.match(name,/^dots_/,`Only the Dots and Boxes tables may be added by this upgrade: ${name}`);
+    assert.ok(['dots_matches','connect_four_matches','game_rewards'].includes(name),`Only additive game and reward tables may be added by this upgrade: ${name}`);
     assert.equal(after.rows[name].length,0,'New game tables must start empty without changing existing student data.');
   }
   const counts={students:before.rows.students.length,games:before.rows.games.length,records:before.rows.records.length,prizes:before.rows.redemptions.length};

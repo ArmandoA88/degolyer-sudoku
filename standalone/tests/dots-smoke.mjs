@@ -52,6 +52,13 @@ const create=async(client,fields)=>(await dots(client,'create',fields)).data.dot
 const move=async(client,match,edge)=>(await dots(client,'move',{matchId:match.id,revision:match.revision,edge})).data.dots.match;
 const leave=async(client,match)=>dots(client,'leave',{matchId:match.id,revision:match.revision});
 const pass=message=>console.log('PASS '+message);
+const earned=new Map();
+function countRewards(match){
+  if(match.status!=='completed'||match.forfeitedBy)return;
+  match.players.forEach((player,index)=>{
+    if(player&&player.id!=='computer')earned.set(player.id,(earned.get(player.id)||0)+(match.board.winner==='draw'?25:match.board.winner===index?35:15));
+  });
+}
 function checkBoard(board){
   assert.equal(board.edges.length,2*board.size*(board.size-1));
   assert.equal(board.boxes.length,(board.size-1)**2);
@@ -85,6 +92,7 @@ try{
       assert.ok(++rounds<=2*size*(size-1),'A game must finish in a bounded number of turns.');
     }
     assert.equal(match.status,'completed');assert.equal(match.board.scores[0]+match.board.scores[1],(size-1)**2);
+    countRewards(match);
     assert.ok((await getDots(a)).history.some(item=>item.id===match.id));
   }
   pass('All five field sizes complete against Easy, Medium and Hard with valid saved results.');
@@ -121,6 +129,7 @@ try{
   }
   assert.ok(extraTurnObserved,'Square completion must grant another turn.');
   assert.equal(match.board.scores[0]+match.board.scores[1],9);
+  countRewards(match);
   assert.ok((await getDots(opponent)).history.some(item=>item.id===match.id));
   pass('Completed squares, extra turns, score totals and saved results survive a server restart.');
 
@@ -137,11 +146,12 @@ try{
   const afterStudents=(await teacher()).data.dashboard.students;
   for(const before of initialStudents){
     const after=afterStudents.find(item=>item.id===before.id);
-    for(const key of ['coins','totalSolved','streak','blockAvatar','awards','best'])assert.deepEqual(after[key],before[key],`Dots must not alter Sudoku ${key}.`);
+    assert.equal(after.coins,before.coins+(earned.get(before.id)||0),'Each completed match rewards every human exactly once.');
+    for(const key of ['totalSolved','streak','blockAvatar','awards','best'])assert.deepEqual(after[key],before[key],`Dots must not alter Sudoku ${key}.`);
   }
   const afterPuzzle=(await a()).data.game;
   for(const key of ['id','board','notes','revision','status'])assert.deepEqual(afterPuzzle[key],savedPuzzle[key],'Dots must preserve the saved Sudoku puzzle.');
-  pass('Sudoku puzzles, coins, awards and avatar inventory remain intact.');
+  pass('Dots rewards both players once; Sudoku puzzles, awards and avatar inventory remain intact.');
   writeFileSync(path.join(fixture,'verification.json'),JSON.stringify({passed:true,sizes:[3,4,5,6,8],difficulties:['easy','medium','hard'],multiplayer:true,concurrentJoin:true,concurrentMove:true,restart:true,sudokuPreserved:true},null,2));
 }finally{
   await stop();writeFileSync(path.join(fixture,'server.log'),log);

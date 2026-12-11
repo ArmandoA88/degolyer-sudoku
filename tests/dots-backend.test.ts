@@ -26,7 +26,7 @@ const create={command:'create',mode:'student',size:3};
 const change=(command:string,match:DotsMatch,extra:Record<string,unknown>={})=>({command,matchId:match.id,revision:match.revision,...extra});
 const apiError=(status:number)=>({status});
 
-test('computer games respond server-side, finish with saved scores, and never mint Sudoku coins',async t=>{
+test('computer games respond server-side, finish with saved scores, and award shared avatar coins',async t=>{
   const f=fixture(t);
   await assert.rejects(f.call(0,{command:'create',mode:'computer',size:3,difficulty:['easy']}),apiError(400));
   await assert.rejects(f.call(0,{command:'create',mode:'computer',size:99,difficulty:'easy'}),apiError(400));
@@ -40,7 +40,9 @@ test('computer games respond server-side, finish with saved scores, and never mi
   while(match.status==='playing')match=(await f.call(0,change('move',match,{edge:match.board.edges.indexOf(0)}))).match!;
   assert.equal(match.status,'completed');assert.equal(match.board.scores[0]+match.board.scores[1],4);
   assert.ok(match.finishedAt);assert.equal((await f.state(0)).history[0].id,match.id);
-  assert.equal(f.raw().prepare('SELECT coins FROM students WHERE id=?').get(learners[0].id)?.coins,500);
+  const earned=match.board.winner==='draw'?25:match.board.winner===0?35:15;
+  assert.equal(f.raw().prepare('SELECT coins FROM students WHERE id=?').get(learners[0].id)?.coins,500+earned);
+  assert.deepEqual(match.rewards,[earned,0]);
   assert.equal(f.raw().prepare('SELECT total_solved FROM students WHERE id=?').get(learners[0].id)?.total_solved,8);
   assert.equal(f.raw().prepare('SELECT COUNT(*) AS total FROM records').get()?.total,0);
 });
@@ -115,4 +117,34 @@ test('commands reject malformed revisions and IDs without changing a saved board
   await assert.rejects(f.call(0,change('move',match,{edge:'0'})),apiError(400));
   await assert.rejects(f.call(0,{command:'made-up'}),error=>error instanceof DotsApiError&&error.status===400);
   assert.deepEqual((await f.state(0)).match,match);
+});
+
+test('both classmates earn shared coins exactly once on a natural Dots finish',async t=>{
+  const f=fixture(t),host=(await f.call(0,create)).match!;
+  let match=(await f.call(1,change('join',host))).match!,previous=match;
+  while(match.status==='playing'){
+    previous=match;
+    match=(await f.call(match.board.turn,change('move',match,{edge:match.board.edges.indexOf(0),coins:9999}))).match!;
+  }
+  for(const player of [0,1] as const){
+    const expected=match.board.winner==='draw'?25:match.board.winner===player?35:15;
+    assert.equal(match.rewards?.[player],expected);assert.equal((await f.state(player)).coins,500+expected);
+  }
+  const balances=[(await f.state(0)).coins,(await f.state(1)).coins];
+  await assert.rejects(f.call(previous.board.turn,change('move',previous,{edge:previous.board.edges.indexOf(0)})),apiError(409));
+  assert.deepEqual([(await f.state(0)).coins,(await f.state(1)).coins],balances);
+  assert.equal(f.raw().prepare('SELECT COUNT(*) AS count FROM game_rewards').get()?.count,2);
+});
+
+test('a failed second Dots credit rolls back the final line and both wallets',async t=>{
+  const f=fixture(t),host=(await f.call(0,create)).match!;
+  let match=(await f.call(1,change('join',host))).match!;
+  while(match.board.edges.filter(edge=>!edge).length>1)match=(await f.call(match.board.turn,change('move',match,{edge:match.board.edges.indexOf(0)}))).match!;
+  f.raw().exec("CREATE TRIGGER fail_dots_reward BEFORE INSERT ON game_rewards WHEN NEW.student_id='student-1' BEGIN SELECT RAISE(ABORT,'temporary Dots reward failure'); END");
+  const input=change('move',match,{edge:match.board.edges.indexOf(0)});
+  await assert.rejects(f.call(match.board.turn,input),/temporary Dots reward failure/);
+  assert.deepEqual((await f.state(0)).match,match);assert.equal((await f.state(0)).coins,500);assert.equal((await f.state(1)).coins,500);
+  f.raw().exec('DROP TRIGGER fail_dots_reward');
+  assert.equal((await f.call(match.board.turn,input)).match?.status,'completed');
+  assert.equal(f.raw().prepare('SELECT COUNT(*) AS count FROM game_rewards').get()?.count,2);
 });

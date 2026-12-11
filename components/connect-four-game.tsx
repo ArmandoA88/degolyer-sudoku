@@ -1,0 +1,75 @@
+'use client';
+
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {Check,ChevronDown,Disc3,Monitor,Plus,RefreshCw,Trophy,Users,X} from 'lucide-react';
+import {CONNECT_FOUR_COLUMNS,CONNECT_FOUR_ROWS,type ConnectFourDifficulty} from '../lib/connect-four';
+import type {ConnectFourMatch,ConnectFourState} from '../lib/connect-four-types';
+
+type Learner={id:string;name:string};
+const EMPTY:ConnectFourState={match:null,lobbies:[],history:[],coins:0};
+const difficultyNames:Record<ConnectFourDifficulty,string>={easy:'Easy',medium:'Medium',hard:'Hard'};
+const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
+const resultText=(match:ConnectFourMatch,id:string)=>match.status==='cancelled'?'Table cancelled':match.board.winner==='draw'?'A draw!':match.players[match.board.winner??0]?.id===id?'You won!':`${match.players[match.board.winner??0]?.name??'Your opponent'} won`;
+
+export function ConnectFourGame({student,apiEndpoint='/api/game',onCoinsChange}:{student:Learner;apiEndpoint?:string;onCoinsChange?:(coins:number)=>void}){
+ const [data,setData]=useState<ConnectFourState>(EMPTY),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[connected,setConnected]=useState(true),[error,setError]=useState('');
+ const [mode,setMode]=useState<'computer'|'student'>('computer'),[difficulty,setDifficulty]=useState<ConnectFourDifficulty>('easy'),[confirmLeave,setConfirmLeave]=useState(false),[saved,setSaved]=useState('Saved matches load with your account.');
+ const mounted=useRef(false),busyRef=useRef(false),polling=useRef(false),sequence=useRef(0),controllers=useRef(new Set<AbortController>()),walletCallback=useRef(onCoinsChange);
+ walletCallback.current=onCoinsChange;
+ const request=useCallback(async(payload:Record<string,unknown>)=>{
+  const ticket=++sequence.current,controller=new AbortController();controllers.current.add(controller);const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+   const response=await fetch(apiEndpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'connect-four',...payload}),signal:controller.signal,cache:'no-store'});
+   const body=await response.json() as {connectFour?:ConnectFourState;error?:string};
+   if(!response.ok)throw Object.assign(new Error(body.error||'This match could not be loaded. Please try again.'),{status:response.status});
+   if(!body.connectFour)throw new Error('The server did not return the match. Please try again.');
+   if(mounted.current&&ticket===sequence.current){setData(body.connectFour);setConnected(true);setLoading(false);walletCallback.current?.(body.connectFour.coins)}
+   return body.connectFour;
+  }finally{clearTimeout(timeout);controllers.current.delete(controller)}
+ },[apiEndpoint]);
+ const refresh=useCallback(async()=>{
+  if(busyRef.current||polling.current)return;polling.current=true;
+  try{await request({command:'state'})}catch(e){if(mounted.current){setConnected(false);setLoading(false);if(e instanceof Error&&'status' in e&&e.status===401)setError('Your sign-in has expired. Sign in again with the same name and PIN to continue your saved match.')}}finally{polling.current=false}
+ },[request]);
+ useEffect(()=>{
+  mounted.current=true;setData(EMPTY);setLoading(true);setError('');setConfirmLeave(false);void refresh();
+  const timer=setInterval(()=>{if(document.visibilityState!=='hidden')void refresh()},2500),visible=()=>{if(document.visibilityState==='visible')void refresh()};document.addEventListener('visibilitychange',visible);
+  return()=>{mounted.current=false;++sequence.current;clearInterval(timer);document.removeEventListener('visibilitychange',visible);for(const controller of controllers.current)controller.abort();controllers.current.clear()};
+ },[student.id,refresh]);
+ async function act(payload:Record<string,unknown>){
+  if(busyRef.current)return;busyRef.current=true;setBusy(true);setError('');
+  try{await request(payload);if(mounted.current){setConfirmLeave(false);setSaved(payload.command==='move'?'Your move is saved.':'Your match is saved.')}}
+  catch(e){if(mounted.current){setError(e instanceof Error?e.message:'This change could not be saved.');if(e instanceof Error&&'status' in e){if(e.status===409)try{await request({command:'state'})}catch{setConnected(false)}}else{setConnected(false);try{await request({command:'state'})}catch{}}}}
+  finally{busyRef.current=false;if(mounted.current)setBusy(false)}
+ }
+ const match=data.match,active=match?.status==='waiting'||match?.status==='playing',myPlayer=match?.players.findIndex(player=>player?.id===student.id)??-1;
+ const myTurn=!!match&&match.status==='playing'&&match.board.turn===myPlayer,turnName=match?.players[match.board.turn]?.name??'Your classmate';
+ const earned=match&&myPlayer>=0?match.rewards?.[myPlayer]??0:0;
+ const status=match?.status==='waiting'?'Waiting for a classmate':match?.status==='completed'?resultText(match,student.id):match?.status==='cancelled'?'This table was cancelled':myTurn?'Your turn. Choose a column!':`${turnName}’s turn`;
+ return <div className="dots-game connect-four-game">
+  <div className="page-heading"><div><div className="eyebrow">DROP. THINK. CONNECT FOUR.</div><h1>Connect Four</h1><p>Four in a row wins. Make your next move count.</p></div><span className="pill dots-saved-badge"><Check size={14}/>Matches stay saved</span></div>
+  {!connected&&<div className="dots-network" role="status"><div><strong>Reconnecting to the classroom…</strong><p>Your last confirmed move is saved. The board will refresh when the server returns.</p></div><button className="btn small outline" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={14}/>Try again</button></div>}
+  {error&&<div className="dots-error" role="alert"><span>{error}</span><button className="icon-btn" aria-label="Dismiss Connect Four message" onClick={()=>setError('')}><X size={17}/></button></div>}
+  {loading?<section className="card dots-loading" role="status"><RefreshCw size={24}/><h2>Opening your game table…</h2><p>Checking for your saved match.</p></section>:<div className="dots-layout"><div className="dots-main">
+   {match&&<section className={`card dots-match ${match.status==='completed'?'dots-finished':''}`}>
+    <div className="dots-match-heading"><div><span className="eyebrow">{match.mode==='computer'?`COMPUTER · ${difficultyNames[match.difficulty??'easy'].toUpperCase()}`:'CLASSMATE MATCH'}</span><h2>Make a line of four.</h2></div>{active&&<button className="text-link" onClick={()=>setConfirmLeave(value=>!value)} disabled={busy}>{match.status==='waiting'?'Cancel table':'Leave match'}</button>}</div>
+    <div className="dots-scoreboard">{match.players.map((player,index)=><div className={`dots-player player-${index} ${match.status==='playing'&&match.board.turn===index?'current':''}`} key={index}><span className="dots-player-mark">{player?player.id==='computer'?<Monitor size={20}/>:initials(player.name):<Users size={20}/>}</span><div><strong>{player?.id===student.id?'You':player?.name??'Open seat'}</strong><small>{player?.id===student.id?student.name:player?'Ready to connect':'A classmate can join'}</small></div><span className={`connect-player-disc piece-${index+1}`} aria-label={index===0?'Blue discs':'Gold discs'}/></div>)}</div>
+    <div className={`dots-turn ${myTurn?'your-turn':''}`} role="status" aria-live="polite">{match.status==='completed'?<Trophy size={18}/>:match.status==='waiting'?<Users size={18}/>:<Disc3 size={18}/>}<strong>{status}</strong>{busy&&<span className="dots-saving">Saving…</span>}</div>
+    {match.status==='waiting'?<div className="dots-waiting"><div className="connect-waiting-discs" aria-hidden="true"><i/><i/><i/><i/></div><h3>Your table is open!</h3><p>Ask a classmate to open <strong>Connect Four</strong>, find your name under <strong>Join a classmate</strong>, and select <strong>Join</strong>.</p><small>You can leave this page and come back. Your table stays saved.</small></div>:<ConnectFourBoard match={match} enabled={myTurn&&!busy&&connected} onMove={column=>void act({command:'move',matchId:match.id,column,revision:match.revision})}/>}
+    {match.status==='completed'&&<div className="dots-result"><strong>{match.forfeitedBy?'Match ended when a player left.':match.board.winner==='draw'?'The board is full. Great thinking!':'Four in a row. Well played!'}</strong><p>{earned>0?`+${earned} avatar coins saved to your account. Both players earn coins for finishing.`:match.forfeitedBy?'Finished rounds earn coins. This forfeit does not award coins.':'Your result is saved below.'}</p></div>}
+    {confirmLeave&&active&&<div className="dots-leave-confirm"><p>{match.status==='waiting'?'Cancel your open table?':'Leave this match? Your opponent wins by forfeit. Neither player earns coins for a forfeit.'}</p><div><button className="btn small outline" onClick={()=>setConfirmLeave(false)} disabled={busy}>Keep playing</button><button className="btn small" disabled={busy||!connected} onClick={()=>void act({command:'leave',matchId:match.id,revision:match.revision})}>{match.status==='waiting'?'Cancel table':'Leave match'}</button></div></div>}
+    <div className="dots-match-footer"><span><Check size={13}/>{saved}</span>{match.status==='playing'&&<span>Four across, down, or diagonally</span>}</div>
+   </section>}
+   {!active&&<section className="card dots-setup"><div className="section-heading"><div><h2>{match?'Ready for another round?':'Choose your next challenge.'}</h2><p>Drop your discs into the seven-column board and plan a winning line.</p></div><Disc3 size={24}/></div><fieldset className="dots-fieldset"><legend>Who are you playing?</legend><div className="dots-mode-options"><button className={mode==='computer'?'selected':''} aria-pressed={mode==='computer'} onClick={()=>setMode('computer')}><Monitor size={22}/><strong>Computer</strong><small>Practice at your own pace</small></button><button className={mode==='student'?'selected':''} aria-pressed={mode==='student'} onClick={()=>setMode('student')}><Users size={22}/><strong>A classmate</strong><small>Open a table for a friend</small></button></div></fieldset>{mode==='computer'&&<fieldset className="dots-fieldset"><legend>Computer difficulty</legend><div className="dots-difficulties">{(['easy','medium','hard'] as const).map(value=><button key={value} aria-pressed={difficulty===value} className={difficulty===value?'selected':''} onClick={()=>setDifficulty(value)}>{difficultyNames[value]}<small>{value==='easy'?'A friendly start':value==='medium'?'Watch for four':'Plan your strategy'}</small></button>)}</div></fieldset>}<button className="btn dots-create" disabled={busy||!connected} onClick={()=>void act({command:'create',mode,...(mode==='computer'?{difficulty}:{})})}>{mode==='computer'?<Monitor size={17}/>:<Plus size={17}/>} {busy?'Opening your table…':mode==='computer'?'Play the computer':'Open a classmate table'}</button><p className="dots-practice-note">Finish: 15 coins · Draw: 25 coins each · Win: 35 coins.<br/>All earned coins can buy avatar accessories and upgrades.</p></section>}
+  </div><aside className="dots-rail">
+   <section className="card dots-rules"><span className="eyebrow">HOW TO PLAY</span><h2>Think a move ahead.</h2><ol><li><span>1</span><p>Choose a column. Your disc drops into its lowest empty space.</p></li><li><span>2</span><p>Take turns. Connect <strong>four of your discs</strong> across, down, or diagonally to win.</p></li><li><span>3</span><p>Block your opponent’s line while building your own. A full board with no winner is a draw.</p></li></ol><p className="dots-rules-tip">Both players earn coins when a round finishes. Leaving early or cancelling a table earns no coins.</p></section>
+   <section className="card dots-lobbies"><div className="dots-rail-heading"><h2>Join a classmate</h2><Users size={19}/></div>{active?<p className="dots-rail-note">Finish or leave your current match before joining another table.</p>:data.lobbies.length?<ul>{data.lobbies.map(lobby=><li key={lobby.id}><div><strong>{lobby.players[0]?.name??'Classmate'}</strong><small>Connect Four · Open seat</small></div><button className="btn small secondary" disabled={busy||!connected} onClick={()=>void act({command:'join',matchId:lobby.id,revision:lobby.revision})} aria-label={`Join ${lobby.players[0]?.name??'classmate'} in Connect Four`}>Join</button></li>)}</ul>:<div className="dots-no-lobbies"><Users size={28}/><p>No open tables yet.</p><small>Open a classmate table, or ask a friend to create one. New tables appear automatically.</small></div>}</section>
+   <section className="card dots-history"><div className="dots-rail-heading"><h2>Your recent matches</h2><Trophy size={19}/></div>{data.history.length?<details open><summary>{data.history.length} saved result{data.history.length===1?'':'s'}<ChevronDown size={15}/></summary><ul>{data.history.map(item=>{const player=item.players.findIndex(p=>p?.id===student.id),coins=player>=0?item.rewards?.[player]??0:0;return <li key={item.id}><span className={`dots-result-icon ${item.status==='completed'&&item.board.winner!=='draw'&&item.players[item.board.winner??0]?.id===student.id?'won':''}`}><Trophy size={16}/></span><div><strong>{resultText(item,student.id)}</strong><p>vs {item.players.find(p=>p&&p.id!==student.id)?.name??'a classmate'}</p><small>{new Date(item.finishedAt??item.updatedAt).toLocaleDateString(undefined,{month:'short',day:'numeric'})}{coins>0?` · +${coins} coins`:''}</small></div></li>})}</ul></details>:<p className="dots-rail-note">Finish a match to start your collection. Results and coins stay saved with your account.</p>}</section>
+  </aside></div>}
+ </div>;
+}
+
+function ConnectFourBoard({match,enabled,onMove}:{match:ConnectFourMatch;enabled:boolean;onMove:(column:number)=>void}){
+ const {board}=match;
+ return <div className="connect-board-wrap"><div className="connect-columns" aria-label="Choose a column to drop your disc">{Array.from({length:CONNECT_FOUR_COLUMNS},(_,column)=><button key={column} disabled={!enabled||board.cells[column]!==0} onClick={()=>onMove(column)} aria-label={`Drop disc in column ${column+1}${board.cells[column]!==0?', full':''}`}><span aria-hidden="true">⌄</span><b>{column+1}</b></button>)}</div><div className="connect-board" role="img" aria-label={`Connect Four board. ${CONNECT_FOUR_ROWS} rows and ${CONNECT_FOUR_COLUMNS} columns. ${board.cells.filter(Boolean).length} discs played.`}>{board.cells.map((piece,index)=><div className={`connect-cell piece-${piece} ${board.winningCells.includes(index)?'winning':''} ${board.lastMove===index?'last-move':''}`} key={index} title={`Row ${Math.floor(index/CONNECT_FOUR_COLUMNS)+1}, column ${index%CONNECT_FOUR_COLUMNS+1}: ${piece===0?'empty':piece===1?'blue disc':'gold disc'}`}><i/></div>)}</div><div className="connect-board-feet" aria-hidden="true"><i/><i/></div><p className="connect-board-hint">{board.status==='completed'?'Start another round below when you’re ready.':enabled?'Choose a numbered column above the board.':'Watch the board. Your turn is coming.'}</p></div>;
+}

@@ -1,5 +1,6 @@
 import {DOTS_SIZES,chooseDotsMove,dotsMove,newDotsBoard,type DotsDifficulty} from './dots';
 import type {DotsMatch,DotsState} from './dots-types';
+import {matchRewards,matchRewardStatements,studentCoins} from './game-rewards';
 
 type MatchRow = {id:string;classroom_id:string;player0_id:string;player1_id:string|null;status:string;revision:number;data:string;updated_at:number};
 type Learner = {id:string;name:string};
@@ -28,12 +29,13 @@ async function current(db:D1Database,classroomId:string,studentId:string){
   return db.prepare(`SELECT * FROM dots_matches WHERE classroom_id=? AND ${member} AND ${active} ORDER BY updated_at DESC LIMIT 1`).bind(classroomId,studentId,studentId).first<MatchRow>();
 }
 export async function dotsState(db:D1Database,classroomId:string,studentId:string):Promise<DotsState>{
-  const [playing,history,lobbies]=await Promise.all([
+  const [playing,history,lobbies,coins]=await Promise.all([
     current(db,classroomId,studentId),
     rows(db,`SELECT * FROM dots_matches WHERE classroom_id=? AND ${member} AND status IN ('completed','cancelled') ORDER BY updated_at DESC,rowid DESC LIMIT 20`,classroomId,studentId,studentId),
     rows(db,"SELECT * FROM dots_matches WHERE classroom_id=? AND status='waiting' AND player0_id<>? ORDER BY updated_at DESC LIMIT 30",classroomId,studentId),
+    studentCoins(db,classroomId,studentId),
   ]);
-  return {match:playing?parse(playing):history[0]?parse(history[0]):null,lobbies:lobbies.map(parse),history:history.map(parse)};
+  return {match:playing?parse(playing):history[0]?parse(history[0]):null,lobbies:lobbies.map(parse),history:history.map(parse),coins};
 }
 /** All state transitions use one guarded statement so competing tabs cannot take two seats or overwrite a move. */
 export async function dotsAction(db:D1Database,classroomId:string,learner:Learner,input:Record<string,unknown>):Promise<DotsState>{
@@ -76,11 +78,12 @@ export async function dotsAction(db:D1Database,classroomId:string,learner:Learne
             for(let remaining=match.board.edges.length;match.board.status==='playing'&&match.board.turn===1&&remaining>0;remaining--)match.board=dotsMove(match.board,chooseDotsMove(match.board,match.difficulty!),1);
           }
         }catch(error){throw new DotsApiError(error instanceof Error?error.message:'Choose an available line.');}
-        if(match.board.status==='completed'){match.status='completed';match.finishedAt=stamp;}
+        if(match.board.status==='completed'){match.status='completed';match.finishedAt=stamp;match.rewards=matchRewards(match.players,match.board.winner);}
       }
       match.revision++;match.updatedAt=stamp;
-      const result=await db.prepare(`UPDATE dots_matches SET status=?,revision=?,data=?,updated_at=? WHERE id=? AND classroom_id=? AND revision=? AND ${member} AND ${active}`).bind(match.status,match.revision,JSON.stringify(match),stamp,match.id,classroomId,expected,learner.id,learner.id).run();
-      if(!result.meta.changes)throw stale();
+      const update=db.prepare(`UPDATE dots_matches SET status=?,revision=?,data=?,updated_at=? WHERE id=? AND classroom_id=? AND revision=? AND ${member} AND ${active}`).bind(match.status,match.revision,JSON.stringify(match),stamp,match.id,classroomId,expected,learner.id,learner.id);
+      const results=await db.batch([update,...(match.status==='completed'&&!match.forfeitedBy?matchRewardStatements(db,'dots_matches','dots',classroomId,match.id,match.revision,stamp):[])]);
+      if(!results[0].meta.changes)throw stale();
     }
   }else throw new DotsApiError('Choose an available Dots and Boxes action.');
   await db.prepare('UPDATE students SET last_seen=? WHERE id=? AND classroom_id=?').bind(Date.now(),learner.id,classroomId).run();

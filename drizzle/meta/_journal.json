@@ -22,6 +22,13 @@
       "when": 1793998684667,
       "tag": "0002_dots_and_boxes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797010315715,
+      "tag": "0003_connect_four_rewards",
+      "breakpoints": true
     }
   ]
 }

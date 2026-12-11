@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "DeGolyer ES Sudoku Studio | Dallas ISD",
-  description: "Sudoku for the DeGolyer ES Dolphins in Dallas ISD. Student puzzles, personal records, rewards, and a protected teacher classroom dashboard.",
+  title: "DeGolyer ES Game Studio | Dallas ISD",
+  description: "Play Sudoku, Dots & Boxes, and Connect Four. Earn coins, customize your block buddy, and discover your next classroom challenge.",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

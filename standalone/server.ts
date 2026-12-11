@@ -23,7 +23,7 @@ function options():Options|null{
     console.log('DeGolyer ES Sudoku Server\n\nDouble-click this single EXE to open the app and create a public HTTPS student link through its bundled Cloudflare Tunnel. No separate installs or helper files are needed.\n\nOptions: --port 8787 --host 0.0.0.0 --data-dir PATH --no-open\n  --offline             Local network play without starting a public tunnel.\n  --tunnel              Start Cloudflare Tunnel (the EXE default; requires internet).\n  --cloudflared PATH    Override the bundled tunnel helper for troubleshooting.\nDeveloper options: --assets FILE --migrations FILE\n\nStudent data is saved in SudokuData beside the EXE. Keep that folder when moving the server.');
     return null;
   }
-  if(args.includes('--version')){console.log('DeGolyer ES Sudoku Server 1.9.0');return null;}
+  if(args.includes('--version')){console.log('DeGolyer ES Sudoku Server 2.0.0');return null;}
   const executableFolder=isSea()?dirname(process.execPath):process.cwd();
   const result:Options={port:8787,host:'0.0.0.0',dataDir:join(executableFolder,'SudokuData'),noOpen:false,tunnel:isSea()};
   for(let index=0;index<args.length;index++){

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { AVATAR_ITEMS, avatarUpgradeCost, defaultBlockAvatar, earnedAwards, readBlockAvatar } from '../lib/avatar.ts';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {BlockAvatar} from '../components/block-avatar.tsx';
+import { AVATAR_COLLECTIONS, AVATAR_FAMILIES, AVATAR_ITEMS, accessoryPaint, avatarUpgradeCost, defaultBlockAvatar, earnedAwards, getAvatarItem, readBlockAvatar } from '../lib/avatar.ts';
 
 test('missing or malformed avatar data restores a usable starter buddy', () => {
   for (const value of [undefined, null, '', '{broken', 'null', 'false', '23', [], {}]) {
@@ -31,7 +34,7 @@ test('invalid cosmetics, unowned equipment, and out-of-range levels use safe def
 });
 
 test('the expanded shop offers distinct accessories with higher prices and premium goals', () => {
-  assert.ok(AVATAR_ITEMS.length >= 15, 'The shop needs a larger collection to work toward.');
+  assert.equal(AVATAR_ITEMS.length, 150, 'The shop has ten times the original 15 accessories.');
   assert.equal(new Set(AVATAR_ITEMS.map(item => item.id)).size, AVATAR_ITEMS.length);
   assert.equal(new Set(AVATAR_ITEMS.map(item => item.name)).size, AVATAR_ITEMS.length);
   for (const item of AVATAR_ITEMS) {
@@ -42,6 +45,51 @@ test('the expanded shop offers distinct accessories with higher prices and premi
     assert.equal(AVATAR_ITEMS.find(item => item.id === id)?.cost, price, `The original ${id} must use its new price.`);
   }
   assert.ok(Math.max(...AVATAR_ITEMS.map(item => item.cost)) >= 2500, 'Premium accessories should provide a longer saving goal.');
+});
+
+test('all ten collections offer every accessory shape with a distinct palette and useful metadata', () => {
+  assert.equal(AVATAR_COLLECTIONS.length,10);
+  assert.equal(AVATAR_FAMILIES.length,15);
+  assert.equal(new Set(AVATAR_COLLECTIONS.map(collection=>collection.id)).size,10);
+  const palettes=new Set<string>();
+  for(const collection of AVATAR_COLLECTIONS){
+    const items=AVATAR_ITEMS.filter(item=>item.collection===collection.id);
+    assert.equal(items.length,15,`${collection.name} needs all 15 accessory shapes.`);
+    assert.deepEqual(items.map(item=>item.family),AVATAR_FAMILIES.map(family=>family.id));
+    palettes.add([collection.primary,collection.secondary,collection.accent,collection.ink].join(','));
+    for(const item of items){
+      assert.equal(getAvatarItem(item.id),item);
+      assert.ok(item.description.includes(collection.id==='classic'?'':collection.description));
+      assert.equal(item.id,collection.id==='classic'?item.family:`${item.family}-${collection.id}`);
+    }
+  }
+  assert.equal(palettes.size,10,'Collections need distinct visible color palettes.');
+  assert.equal(getAvatarItem('cap-invisible'),undefined);
+  assert.equal(getAvatarItem(undefined),undefined);
+});
+
+test('themed equipment uses its collection colors while classic SVG colors stay identical', () => {
+  for(const collection of AVATAR_COLLECTIONS){
+    for(const original of ['#173e63','#4689ce','#69b89c','#f0c65c','#e4f3fc']){
+      const color=accessoryPaint(original,collection.id);
+      if(collection.id==='classic')assert.equal(color,original);
+      else assert.ok(new Set<string>([collection.primary,collection.secondary,collection.light,collection.accent,collection.ink]).has(color),`${collection.name} equipment must actually use its palette.`);
+    }
+  }
+});
+
+test('all 150 accessories render distinct visible geometry without relying on accessible labels', () => {
+  const appearances=new Set<string>();
+  for(const item of AVATAR_ITEMS){
+    const avatar={...defaultBlockAvatar(),accessory:item.id,owned:[item.id]};
+    const markup=renderToStaticMarkup(createElement(BlockAvatar,{avatar,decorative:true}));
+    assert.ok(markup.includes('<svg')&&markup.includes('<path'),`${item.name} needs visible artwork.`);
+    assert.equal(markup.includes('aria-label'),false,'Compare decorative artwork without names creating false differences.');
+    assert.equal(appearances.has(markup),false,`${item.name} must look different from the other items.`);
+    if(item.collection!=='classic')assert.ok(markup.includes(`data-collection="${item.collection}"`),`${item.name} needs its collection crest.`);
+    appearances.add(markup);
+  }
+  assert.equal(appearances.size,150);
 });
 
 test('every shop accessory can be saved and equipped only after ownership', () => {

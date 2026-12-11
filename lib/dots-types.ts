@@ -14,5 +14,6 @@ export type DotsMatch = {
   updatedAt:number;
   finishedAt:number|null;
   forfeitedBy:string|null;
+  rewards?:[number,number];
 };
-export type DotsState = {match:DotsMatch|null;lobbies:DotsMatch[];history:DotsMatch[]};
+export type DotsState = {match:DotsMatch|null;lobbies:DotsMatch[];history:DotsMatch[];coins:number};
