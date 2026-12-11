@@ -1,0 +1,1 @@
+ALTER TABLE `students` ADD `pin_display` text;

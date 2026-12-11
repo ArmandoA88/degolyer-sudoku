@@ -78,6 +78,15 @@ try{
   for(const [name,fingerprint] of Object.entries(before.fingerprints)){
     if(name==='_standalone_migrations'){
       for(const row of before.rows[name])assert.deepEqual(after.rows[name].find(item=>item.name===row.name),row,'Existing migration records must remain unchanged.');
+    }else if(name==='students'&&before.rows[name].every(row=>!Object.hasOwn(row,'pin_display'))){
+      assert.equal(after.rows[name].length,before.rows[name].length,'PIN visibility must not add or remove students.');
+      for(const row of before.rows[name]){
+        const updated=after.rows[name].find(item=>item.id===row.id);
+        assert.ok(updated,'Every existing account must survive.');
+        const {pin_display,...originalFields}=updated;
+        assert.equal(pin_display,null,'Existing PINs must remain unset until a verified login or teacher reset.');
+        assert.deepEqual(originalFields,row,'Adding PIN visibility must preserve every existing student value.');
+      }
     }else assert.equal(after.fingerprints[name],fingerprint,`Stored ${name} rows must survive startup unchanged.`);
   }
   for(const name of Object.keys(after.rows).filter(name=>!(name in before.rows))) {

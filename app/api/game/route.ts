@@ -59,7 +59,7 @@ async function state(request:Request,user:ChatGPTUser|null):Promise<AppState>{
       all('SELECT * FROM students WHERE classroom_id=? ORDER BY name',c.id),all('SELECT data FROM records WHERE classroom_id=? ORDER BY completed_at DESC LIMIT 2000',c.id),all('SELECT data FROM redemptions WHERE classroom_id=? ORDER BY created_at DESC LIMIT 500',c.id),all('SELECT data FROM activity WHERE classroom_id=? ORDER BY at DESC LIMIT 300',c.id),all('SELECT g.* FROM games g JOIN students s ON s.id=g.student_id WHERE s.classroom_id=? AND g.id=(SELECT g2.id FROM games g2 WHERE g2.student_id=g.student_id ORDER BY g2.updated_at DESC,g2.rowid DESC LIMIT 1)',c.id)
     ]);
     const activity=events.map(r=>parse<Activity>(r.data));const games=new Map(gameRows.map(r=>[r.student_id,publicGame(parse<StoredGame>(r.data))]));
-    base.dashboard={students:students.map(r=>({...student(r),game:games.get(r.id)??null,activity:activity.filter(a=>a.studentId===r.id).slice(0,12)})),records:records.map(r=>parse<ScoreRecord>(r.data)),redemptions:redemptions.map(r=>parse<Redemption>(r.data)),activity};
+    base.dashboard={students:students.map(r=>({...student(r),pin:typeof r.pin_display==='string'&&/^\d{4}$/.test(r.pin_display)?r.pin_display:null,game:games.get(r.id)??null,activity:activity.filter(a=>a.studentId===r.id).slice(0,12)})),records:records.map(r=>parse<ScoreRecord>(r.data)),redemptions:redemptions.map(r=>parse<Redemption>(r.data)),activity};
   }
   return base;
 }
@@ -130,7 +130,7 @@ export async function POST(request:Request){
     let results:D1Result[];
     try{
       results=await db().batch([
-        sql('INSERT INTO students(id,classroom_id,code,pin_hash,name,avatar,theme,level_id,goal,last_seen) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM classrooms WHERE id=? AND COALESCE(json_extract(data,\'$.allowRegistration\'),1)=1)',studentId,c.id,studentCode,secret,displayName,avatar,'navy','easy',2,stamp,c.id),
+        sql('INSERT INTO students(id,classroom_id,code,pin_hash,pin_display,name,avatar,theme,level_id,goal,last_seen) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM classrooms WHERE id=? AND COALESCE(json_extract(data,\'$.allowRegistration\'),1)=1)',studentId,c.id,studentCode,secret,pin,displayName,avatar,'navy','easy',2,stamp,c.id),
         sql('INSERT INTO sessions(hash,student_id,expires_at) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM students WHERE id=?)',await hash(token),studentId,stamp+28800000,studentId),
         sql('INSERT INTO activity(id,student_id,classroom_id,data,at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM students WHERE id=?)',event.id,studentId,c.id,JSON.stringify(event),stamp,studentId)
       ]);
@@ -152,7 +152,15 @@ export async function POST(request:Request){
     if(matches.length>1)throw new ApiError('More than one saved account has this name and PIN. Ask your teacher to add a last initial to your account name.',409,'ACCOUNT_AMBIGUOUS');
     const target=matches[0];
     const token=hex(crypto.getRandomValues(new Uint8Array(32)));
-    await db().batch([sql('DELETE FROM sessions WHERE student_id=? OR expires_at<?',target.id,stamp),sql('INSERT INTO sessions(hash,student_id,expires_at) VALUES(?,?,?)',await hash(token),target.id,stamp+28800000),sql('DELETE FROM login_attempts WHERE key=?',key),sql('UPDATE students SET last_seen=? WHERE id=?',stamp,target.id)]);
+    // The verified hash must still be current when remembering the readable PIN
+    // and creating a session. A concurrent teacher reset invalidates this login.
+    const loginResults=await db().batch([
+      sql('UPDATE students SET pin_display=?,last_seen=? WHERE id=? AND classroom_id=? AND pin_hash=?',pin,stamp,target.id,c!.id,target.pin_hash),
+      sql('DELETE FROM sessions WHERE (student_id=? OR expires_at<?) AND EXISTS(SELECT 1 FROM students WHERE id=? AND classroom_id=? AND pin_hash=?)',target.id,stamp,target.id,c!.id,target.pin_hash),
+      sql('INSERT INTO sessions(hash,student_id,expires_at) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM students WHERE id=? AND classroom_id=? AND pin_hash=?)',await hash(token),target.id,stamp+28800000,target.id,c!.id,target.pin_hash),
+      sql('DELETE FROM login_attempts WHERE key=? AND EXISTS(SELECT 1 FROM students WHERE id=? AND classroom_id=? AND pin_hash=?)',key,target.id,c!.id,target.pin_hash),
+    ]);
+    if(!loginResults[0].meta.changes)throw new ApiError('Your PIN changed while signing in. Enter your current PIN and try again.',409,'PIN_CHANGED');
     cookie=tokenCookie(request,token);s=target;
     await log(target,c!,'Signed in and ready to solve');
     const headers=new Headers(request.headers);headers.set('cookie',`dg_student=${token}`);request=new Request(request.url,{headers});
@@ -166,11 +174,17 @@ export async function POST(request:Request){
     if(!LEVELS.some(l=>l.id===levelId))throw new ApiError('Choose a valid starting level.');
     if((!existing||studentNameKey(existing.name)!==studentNameKey(displayName))&&await nameAlreadyUsed(classroom.id,displayName,studentId))throw new ApiError(duplicateNameMessage,409);
     const duplicate=await one('SELECT id FROM students WHERE classroom_id=? AND code=? AND id<>?',classroom.id,studentCode,studentId);if(duplicate)throw new ApiError('That student code is already in use.');
-    let secret=existing?.pin_hash;
-    if(data.pin||!existing){const pin=fourDigitPin(data.pin);secret=await pinHash(pin);}
+    const newPin=data.pin||!existing?fourDigitPin(data.pin):null;
+    const secret=newPin!==null?await pinHash(newPin):existing?.pin_hash;
     try{
-      if(existing){await sql('UPDATE students SET name=?,code=?,pin_hash=?,avatar=?,theme=?,level_id=?,goal=? WHERE id=? AND classroom_id=?',displayName,studentCode,secret,avatar,theme,levelId,goal,studentId,classroom.id).run();if(data.pin)await sql('DELETE FROM sessions WHERE student_id=?',studentId).run();}
-      else await sql('INSERT INTO students(id,classroom_id,code,pin_hash,name,avatar,theme,level_id,goal) VALUES(?,?,?,?,?,?,?,?,?)',studentId,classroom.id,studentCode,secret,displayName,avatar,theme,levelId,goal).run();
+      if(existing){
+        if(newPin!==null)await db().batch([
+          sql('UPDATE students SET name=?,code=?,pin_hash=?,pin_display=?,avatar=?,theme=?,level_id=?,goal=? WHERE id=? AND classroom_id=?',displayName,studentCode,secret,newPin,avatar,theme,levelId,goal,studentId,classroom.id),
+          sql('DELETE FROM sessions WHERE student_id=?',studentId),
+        ]);
+        else await sql('UPDATE students SET name=?,code=?,avatar=?,theme=?,level_id=?,goal=? WHERE id=? AND classroom_id=?',displayName,studentCode,avatar,theme,levelId,goal,studentId,classroom.id).run();
+      }
+      else await sql('INSERT INTO students(id,classroom_id,code,pin_hash,pin_display,name,avatar,theme,level_id,goal) VALUES(?,?,?,?,?,?,?,?,?,?)',studentId,classroom.id,studentCode,secret,newPin,displayName,avatar,theme,levelId,goal).run();
     }catch(e){if(uniqueStudentConstraint(e))throw new ApiError(isRegisteredStudentCode(studentCode)?duplicateNameMessage:'That student code is already in use.',409);throw e;}
   } else if(action==='settings'){
     const classroom=teacher();const settings=input.settings??{};const previous=parse<Classroom>(classroom.data);

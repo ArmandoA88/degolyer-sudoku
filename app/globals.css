@@ -80,3 +80,9 @@ button:focus-visible,a:focus-visible{outline-color:#1d79c5}input:focus,select:fo
 
 /* Keep the column marker separate from its number on every browser font. */
 .connect-columns button>span{display:block;height:17px;line-height:1}.connect-columns button>b{line-height:1;margin-top:3px}
+
+/* Readable student sign-in details belong to teacher views only. */
+.teacher-pin{display:inline-block;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:16px;font-weight:800;letter-spacing:.12em;line-height:1.5;color:#173e63;background:#eaf3fc;border:1px solid #d1e2f2;border-radius:6px;padding:3px 9px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.teacher-pin-cell{min-width:120px}.teacher-pin-pending{display:block;max-width:155px;font-size:12px;line-height:1.5;color:#64748b}
+.teacher-login-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,.7fr);gap:16px;padding:16px;margin:0 0 22px;border:1px solid #d1e2f2;border-radius:9px;background:#f5f9fe}.teacher-login-details>div{min-width:0}.teacher-login-details>div>span:first-child{display:block;font-size:12px;line-height:1.5;color:#64748b;margin-bottom:5px}.teacher-login-details strong{display:block;font-size:14px;line-height:1.6;overflow-wrap:anywhere}.teacher-login-details .teacher-pin{display:inline-block}.teacher-login-details .teacher-pin-pending{max-width:none}
+@media(max-width:490px){.teacher-login-details{grid-template-columns:1fr;gap:13px}.teacher-pin-cell{min-width:112px}}

@@ -9,5 +9,5 @@ export type Game = {id:string;levelId:string;size:number;boxRows:number;boxCols:
 export type ScoreRecord = {id:string;studentId:string;studentName:string;levelId:string;seconds:number;mistakes:number;hints:number;coins:number;assisted:boolean;completedAt:number};
 export type Redemption = {id:string;studentId:string;studentName:string;prizeName:string;cost:number;status:'pending'|'approved'|'delivered';createdAt:number};
 export type Activity = {id:string;studentId:string;studentName:string;text:string;at:number};
-export type DashboardStudent = Student & {game:Game|null;activity:Activity[]};
+export type DashboardStudent = Student & {pin:string|null;game:Game|null;activity:Activity[]};
 export type AppState = {user:{id:string;name:string}|null;classroom:Classroom|null;isTeacher:boolean;student:Student|null;game:Game|null;records:ScoreRecord[];leaderboard:{studentId:string;name:string;solved:number;coins:number}[];redemptions:Redemption[];dashboard?:{students:DashboardStudent[];records:ScoreRecord[];redemptions:Redemption[];activity:Activity[]};error?:string;scan?:number[]};

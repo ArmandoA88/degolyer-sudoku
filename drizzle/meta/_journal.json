@@ -29,6 +29,13 @@
       "when": 1797010315715,
       "tag": "0003_connect_four_rewards",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797016008868,
+      "tag": "0004_teacher_readable_pins",
+      "breakpoints": true
     }
   ]
 }

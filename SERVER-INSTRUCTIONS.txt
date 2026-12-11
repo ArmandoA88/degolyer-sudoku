@@ -4,12 +4,12 @@ Copy the single DeGolyer-Sudoku-Server.exe into a writable folder and double-cli
 
 Online mode needs internet. For school-network play without internet, run DeGolyer-Sudoku-Server.exe --offline. Neither mode requires Node.js, npm, or a Cloudflare account. Third-party license notices are embedded in the EXE and available at /licenses.txt while it is running.
 
-UPDATED GAMES (VERSION 2.0)
+UPDATED GAMES AND TEACHER LOGINS (VERSION 2.1)
 Students now start on a Games dashboard with a mosaic for Sudoku, Dots & Boxes, and Connect Four. Dots & Boxes and Connect Four support classmates or computer opponents on Easy, Medium, or Hard, with saved matches and recent results.
 
 Every human player earns coins from completed rounds: 35 for a win, 25 for a draw, or 15 for finishing second. Computer practice earns coins too. Cancelled or forfeited matches earn none. Coins share the existing avatar wallet and can buy accessories, buddy upgrades, or classroom prizes. The shop now contains 150 accessories across 10 themed collections, preserving existing purchases.
 
-Start-Updated-Games.cmd opens DeGolyer-Sudoku-Server-Update.exe on port 8788 with the same SudokuData folder. Activate this update between classroom sessions and use one current server. Use http://127.0.0.1:8788/teacher for the updated dashboard, and copy its new student HTTPS link. Students keep their existing name and PIN, accounts, Sudoku progress, rewards, and avatars. An already running older EXE continues serving its embedded game version.
+Start-Updated-Games.cmd opens DeGolyer-Sudoku-Server-Update.exe on port 8788 with the same SudokuData folder. Activate this update between classroom sessions and use one current server. Use http://127.0.0.1:8788/teacher for the updated dashboard, and copy its new student HTTPS link. Students keep their existing name and PIN, accounts, Sudoku progress, rewards, and avatars. The teacher dashboard now lists readable PINs for new accounts, teacher resets, and verified returning sign-ins. Older PINs remain unavailable until the next correct sign-in or reset; no PIN is changed automatically. An already running older EXE continues serving its embedded game version.
 
 FIRST RUN
 1. Double-click DeGolyer-Sudoku-Server.exe and leave the server running.
